@@ -197,12 +197,133 @@ var resultQ05 = db.AcademicTermList
         Console.WriteLine($"{meeting.DayCode} {meeting.StartTime:HH:mm}-{meeting.EndTime:HH:mm} {meeting.SectionCode}  {meeting.Title} @ {meeting.Location}");
     }  
 
-     
     
-    
-    
+    // Q06 Methood syntax
+Console.WriteLine("\n Q06: Sections taught by Instructor EMP-2015-1000 in 2026-SPRING term \n");
 
+var resultQ06 = db.AcademicTermList
+    .Where(term => term.TermCode == "2026-SPRING")
+    .SelectMany(term=> term.Sections)
+    .Where(section => section.Instructors.
+                    Any(instructor => instructor.Instructor.EmployeeNumber == "EMP-2015-1000" ))
+    .Select(section => new
+    {
+        section.SectionCode,
+        EnrolledStudents = section.Enrollments.Count(enrollment=>enrollment.EnrollmentStatus.Code == "ENROLLED"),
+        Capacity = section.Capacity,
+        WaitlistStudents = section.Enrollments.Count(enrollment=>enrollment.EnrollmentStatus.Code == "WAITLIST")
+    });
     
+    foreach (var section in resultQ06 ?? Enumerable.Empty<dynamic>())
+    {
+        Console.WriteLine($"{section.SectionCode}  {section.EnrolledStudents}/{section.Capacity}  ({(double)section.EnrolledStudents/section.Capacity:P0})  Waitlist {section.WaitlistStudents}");
+    }
 
-    
-       
+
+
+
+
+  // Q07 Method syntax
+Console.WriteLine("\n CFO \n");
+
+    var resultQ07 = db.PaymentMethodList
+                .Select(PaymentMethod=> new
+                {
+                    PaymentMethod.Name,
+                    TotalAmount=PaymentMethod.Payments.Sum(Payment=>Payment.Amount),
+                    Largest = PaymentMethod.Payments.Max(payment=>payment.Amount)
+                    
+                }).OrderByDescending(PaymentMethod=>PaymentMethod.TotalAmount);
+             
+     foreach (var method in resultQ07)
+{
+    Console.WriteLine(
+        $"{method.Name,-40} {method.TotalAmount:N0} EGP   largest {method.Largest:N0}"
+    );
+}
+   
+        
+
+
+   // Q08 Method syntax
+Console.WriteLine("\n DEPARTMENT SCHEDULER \n");
+
+  var resultQ08 = db.InstructorList
+            .Where(instructorProfile=> !instructorProfile.SectionAssignments.Any(
+                  sectionassignment=> sectionassignment.Section.Term.TermCode=="2026-SPRING" 
+                )
+            )
+            .Select(InstructorProfile=> new
+            {
+                InstructorProfile.Department.Code,
+                Name=InstructorProfile.User.FirstName+ " "+InstructorProfile.User.LastName,
+                InstructorProfile.AcademicTitle
+                
+            }) ;
+
+
+foreach(var instructor in resultQ08)
+{
+    Console.WriteLine($"{instructor.Code} {instructor.Name} ({instructor.AcademicTitle})");
+}
+
+
+
+// Q09 Method syntax
+Console.WriteLine("\n SEARCH PAGE \n");
+
+
+var searchResults = db.DepartmentList
+    .Where(department=> department.Name.Contains("data", StringComparison.OrdinalIgnoreCase))
+    .Cast<object>()
+    .Concat(db.ProgramList
+    .Where(program =>program.Name.Contains("data", StringComparison.OrdinalIgnoreCase))
+    .Cast<object>())
+    .Concat(db.CourseList
+    .Where(course=>course.Title.Contains("data", StringComparison.OrdinalIgnoreCase))
+    .Cast<object>());
+
+var coursesTab = searchResults.OfType<Course>();
+
+System.Console.WriteLine($"{searchResults.Count()} results; Courses tab:");
+foreach (var course in coursesTab)
+{
+    System.Console.WriteLine($"{course.Code} {course.Title}");
+}
+
+
+
+
+// Q10 Method syntax
+Console.WriteLine("\n REGISTRAR \n");
+
+var resultQ10 = db.AcademicTermList
+    .Where(term => term.TermCode == "2026-SPRING")
+    .SelectMany(term => term.Sections)
+    .Where(section => section.Enrollments
+        .Count(enrollment =>
+            enrollment.EnrollmentStatus.Code == "ENROLLED") < section.Capacity)
+    .Select(section => new
+    {
+        section.SectionCode,
+
+        Enrollment = section.Enrollments
+            .Where(enrollment =>
+                enrollment.EnrollmentStatus.Code == "WAITLIST"
+                && enrollment.WaitlistPosition.HasValue)
+            .OrderBy(enrollment => enrollment.WaitlistPosition)
+            .FirstOrDefault()
+    });
+
+foreach (var item in resultQ10)
+{
+    if (item.Enrollment != null)
+    {
+        Console.WriteLine(
+            $"{item.SectionCode}: promote {item.Enrollment.Student.StudentNumber} (waitlist #{item.Enrollment.WaitlistPosition})");
+    }
+    else
+    {
+        Console.WriteLine($"{item.SectionCode}: No student in waitlist");
+    }
+}
